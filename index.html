@@ -111,8 +111,26 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":9118284,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-const GODOT_THREADS_ENABLED = false;
+let preparingIsolation=false;
+if (!window.crossOriginIsolated && "serviceWorker" in navigator && window.top === window) {
+  preparingIsolation=true;
+  (async () => {
+    const registration = await navigator.serviceWorker.register("./isolate.js", {scope:"./"});
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange",resolve,{once:true}));
+    }
+    if (!sessionStorage.getItem("utg-reload")) {
+      sessionStorage.setItem("utg-reload","1");
+      location.reload();
+    }
+    else throw new Error("Isolation unavailable");
+  })().catch(() => {document.getElementById("status").innerText="Bitte in einem eigenen Tab öffnen und Website-Daten zulassen.";});
+} else if (window.crossOriginIsolated) {
+  try {sessionStorage.removeItem("utg-reload");} catch {}
+}
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10949892,"index.wasm":1440257},"focusCanvas":true,"gdextensionLibs":["libeffekseer.threads.wasm"],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = true;
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
@@ -166,7 +184,7 @@ const engine = new Engine(GODOT_CONFIG);
 		threads: GODOT_THREADS_ENABLED,
 	});
 
-	if (missing.length !== 0) {
+	if (preparingIsolation) return; if (missing.length !== 0) {
 		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
 			let serviceWorkerRegistrationPromise;
 			try {
